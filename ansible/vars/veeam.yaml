@@ -11,9 +11,11 @@ veeam_api_version: "1.3-rev1"
 # Set to true once the VBR certificate is trusted by the control node.
 veeam_validate_certs: false
 
-# Credentials are provided at runtime (env vars or -e), never stored here.
-veeam_username: "{{ lookup('ansible.builtin.env', 'VEEAM_USERNAME') }}"
-veeam_password: "{{ lookup('ansible.builtin.env', 'VEEAM_PASSWORD') }}"
+# Credentials are read from HashiCorp Vault (KV v2) at login.
+# The secret must hold the keys "username" and "password".
+# Vault address and auth come from the usual env vars (VAULT_ADDR, VAULT_TOKEN, ...).
+veeam_vault_mount: secret
+veeam_vault_path: veeam/api
 
 # Defaults for job operations.
 veeam_wait_for_session: true

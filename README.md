@@ -1,7 +1,8 @@
 # veeam
 
 Basic Ansible playbooks for Veeam Backup & Replication v13, using the VBR REST API (port 9419).
-Everything runs from the control node against the API: no agent, no extra collection.
+Everything runs from the control node against the API. Only dependency: `community.hashi_vault`
+(installed with `--no-deps`) to read the API credentials from Vault.
 
 ## Layout
 
@@ -33,11 +34,20 @@ Everything runs from the control node against the API: no agent, no extra collec
 1. Set `veeam_host` in `ansible/vars/veeam.yaml`.
 2. Set `veeam_api_version` to match the VBR build:
    `1.3-rev0` (13.0.0), `1.3-rev1` (13.0.1), `1.3-rev2` (13.1).
-3. Provide credentials at runtime:
+3. Install the collection: `make deps` (`ansible-galaxy collection install --no-deps`),
+   plus the `hvac` Python library on the control node.
+4. Store the API account in Vault (KV v2), by default at `secret/veeam/api`
+   (`veeam_vault_mount` / `veeam_vault_path` in `ansible/vars/veeam.yaml`):
 
 ```sh
-export VEEAM_USERNAME='DOMAIN\svc_ansible'
-read -rs VEEAM_PASSWORD && export VEEAM_PASSWORD
+vault kv put secret/veeam/api username='DOMAIN\svc_ansible' password='...'
+```
+
+5. Point Ansible at Vault before running a target:
+
+```sh
+export VAULT_ADDR=https://vault.example.local:8200
+export VAULT_TOKEN=...        # or any auth method supported by community.hashi_vault
 ```
 
 The account needs the Veeam Backup Operator role (or Administrator for enable/disable).

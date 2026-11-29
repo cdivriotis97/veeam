@@ -39,10 +39,10 @@ help:
 	@echo "  restore-files SRC=srv DST=srv PATHS=/a,/b TARGET_PATH=/tmp/restore [MODE=Keep|Overwrite] [BEFORE=iso-date]"
 	@echo "  check                        Syntax-check all playbooks"
 	@echo ""
-	@echo "Credentials: export VEEAM_USERNAME and VEEAM_PASSWORD first."
+	@echo "Credentials: read from Vault, export VAULT_ADDR and VAULT_TOKEN first."
 
 deps:
-	ansible-galaxy collection install -r requirements.yaml
+	ansible-galaxy collection install --no-deps -r requirements.yaml
 
 server-info:
 	$(ANSIBLE) $(PLAYBOOK_DIR)/server_info.yaml

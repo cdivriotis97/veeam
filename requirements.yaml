@@ -1,3 +1,5 @@
 ---
-# Playbooks only use ansible.builtin for now (uri module against the VBR REST API).
-collections: []
+# Installed with --no-deps (see Makefile "deps" target).
+# community.hashi_vault also needs the "hvac" Python library on the control node.
+collections:
+  - name: community.hashi_vault

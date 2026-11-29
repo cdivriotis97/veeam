@@ -1,11 +1,24 @@
 ---
 # Get an OAuth2 access token and build the common request headers.
-- name: Check that credentials are provided
+- name: Read API credentials from Vault
+  ansible.builtin.set_fact:
+    veeam_api_secret: >-
+      {{ lookup('community.hashi_vault.vault_kv2_get', veeam_vault_path,
+                engine_mount_point=veeam_vault_mount).secret }}
+  no_log: true
+
+- name: Set API credentials
+  ansible.builtin.set_fact:
+    veeam_username: "{{ veeam_api_secret.username }}"
+    veeam_password: "{{ veeam_api_secret.password }}"
+  no_log: true
+
+- name: Check that credentials are set
   ansible.builtin.assert:
     that:
       - veeam_username | length > 0
       - veeam_password | length > 0
-    fail_msg: "Set VEEAM_USERNAME and VEEAM_PASSWORD (env) or pass them with -e."
+    fail_msg: "Vault secret {{ veeam_vault_mount }}/{{ veeam_vault_path }} must contain username and password."
     quiet: true
 
 - name: Request access token
