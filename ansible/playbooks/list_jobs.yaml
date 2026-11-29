@@ -1,0 +1,40 @@
+---
+# List jobs with their state, last result and next run.
+#   make list-jobs
+#   make list-jobs JOB="Unix"     (name filter, partial match)
+- name: List Veeam jobs
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  tasks:
+    - name: List jobs
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Get job states
+          ansible.builtin.uri:
+            url: >-
+              {{ veeam_base_url }}/api/v1/jobs/states?limit=500{{
+              '&nameFilter=*' ~ (veeam_job_name | urlencode) ~ '*' if veeam_job_name | default('') | length > 0 else '' }}
+            method: GET
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            status_code: 200
+          register: veeam_states
+
+        - name: Show jobs
+          ansible.builtin.debug:
+            msg: >-
+              {{ item.name }} | type={{ item.type }} | status={{ item.status }}
+              | last={{ item.lastResult | default('-') }} ({{ item.lastRun | default('-') }})
+              | next={{ item.nextRun | default('-') }}
+              | disabled={{ item.isDisabled | default(false) }}
+          loop: "{{ veeam_states.json.data | sort(attribute='name') }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

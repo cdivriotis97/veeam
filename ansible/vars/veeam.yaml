@@ -1,0 +1,21 @@
+---
+# Veeam Backup & Replication REST API connection settings.
+veeam_host: vbr.example.local
+veeam_port: 9419
+veeam_base_url: "https://{{ veeam_host }}:{{ veeam_port }}"
+
+# REST API revision sent in the x-api-version header.
+#   13.0.0 -> 1.3-rev0 | 13.0.1 -> 1.3-rev1 | 13.1 -> 1.3-rev2
+veeam_api_version: "1.3-rev1"
+
+# Set to true once the VBR certificate is trusted by the control node.
+veeam_validate_certs: false
+
+# Credentials are provided at runtime (env vars or -e), never stored here.
+veeam_username: "{{ lookup('ansible.builtin.env', 'VEEAM_USERNAME') }}"
+veeam_password: "{{ lookup('ansible.builtin.env', 'VEEAM_PASSWORD') }}"
+
+# Defaults for job operations.
+veeam_wait_for_session: true
+veeam_wait_retries: 360
+veeam_wait_delay: 10

@@ -1,0 +1,3 @@
+---
+# Playbooks only use ansible.builtin for now (uri module against the VBR REST API).
+collections: []

@@ -1,0 +1,42 @@
+---
+# Enable or disable a job (scheduling on/off).
+#   make enable-job JOB="My Job"
+#   make disable-job JOB="My Job"
+- name: Enable or disable a Veeam job
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  vars:
+    veeam_job_state: enabled
+  tasks:
+    - name: Toggle job
+      block:
+        - name: Check requested state
+          ansible.builtin.assert:
+            that:
+              - veeam_job_state in ['enabled', 'disabled']
+            fail_msg: "veeam_job_state must be 'enabled' or 'disabled'."
+            quiet: true
+
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Find job
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/find_job.yaml"
+
+        - name: Apply state
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/jobs/{{ veeam_job_id }}/{{ 'enable' if veeam_job_state == 'enabled' else 'disable' }}"
+            method: POST
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            status_code: [200, 201, 204]
+
+        - name: Confirm
+          ansible.builtin.debug:
+            msg: "Job '{{ veeam_job_name }}' is now {{ veeam_job_state }}."
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

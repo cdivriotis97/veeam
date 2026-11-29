@@ -1,0 +1,5 @@
+# All calls go to the VBR REST API from the control node.
+all:
+  hosts:
+    localhost:
+      ansible_connection: local

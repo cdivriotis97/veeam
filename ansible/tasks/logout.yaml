@@ -1,0 +1,12 @@
+---
+# Revoke the current access token.
+- name: Log out from the REST API
+  ansible.builtin.uri:
+    url: "{{ veeam_base_url }}/api/oauth2/logout"
+    method: POST
+    validate_certs: "{{ veeam_validate_certs }}"
+    headers: "{{ veeam_headers }}"
+    status_code: [200, 204]
+  when: veeam_headers is defined
+  failed_when: false
+  no_log: true

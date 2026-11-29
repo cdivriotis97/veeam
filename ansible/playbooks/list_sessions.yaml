@@ -1,0 +1,38 @@
+---
+# Show the most recent sessions (backup runs, restores, etc.).
+#   make list-sessions
+#   make list-sessions LIMIT=50
+- name: List recent Veeam sessions
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  vars:
+    veeam_session_limit: 20
+  tasks:
+    - name: List sessions
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Get sessions
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/sessions?limit={{ veeam_session_limit }}&orderColumn=CreationTime&orderAsc=false"
+            method: GET
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            status_code: 200
+          register: veeam_sessions
+
+        - name: Show sessions
+          ansible.builtin.debug:
+            msg: >-
+              {{ item.creationTime }} | {{ item.name }} | {{ item.sessionType }}
+              | state={{ item.state }} | result={{ item.result.result | default('-') }}
+          loop: "{{ veeam_sessions.json.data }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

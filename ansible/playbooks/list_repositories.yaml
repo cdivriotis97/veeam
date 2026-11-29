@@ -1,0 +1,37 @@
+---
+# Show backup repositories with capacity and free space.
+#   make list-repositories
+- name: List Veeam repositories
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  tasks:
+    - name: List repositories
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Get repository states
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/backupInfrastructure/repositories/states?limit=500"
+            method: GET
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            status_code: 200
+          register: veeam_repos
+
+        - name: Show repositories
+          ansible.builtin.debug:
+            msg: >-
+              {{ item.name }} | type={{ item.type }}
+              | capacity={{ item.capacityGB | default('-') }} GB
+              | free={{ item.freeGB | default('-') }} GB
+              | online={{ item.isOnline | default('-') }}
+          loop: "{{ veeam_repos.json.data | sort(attribute='name') }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

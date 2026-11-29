@@ -1,0 +1,27 @@
+---
+# Poll a session (veeam_session_id) until it is stopped, then report its result.
+- name: Wait for session to finish
+  ansible.builtin.uri:
+    url: "{{ veeam_base_url }}/api/v1/sessions/{{ veeam_session_id }}"
+    method: GET
+    validate_certs: "{{ veeam_validate_certs }}"
+    headers: "{{ veeam_headers }}"
+    status_code: 200
+  register: veeam_session
+  until: veeam_session.json.state == 'Stopped'
+  retries: "{{ veeam_wait_retries }}"
+  delay: "{{ veeam_wait_delay }}"
+
+- name: Show session result
+  ansible.builtin.debug:
+    msg:
+      session: "{{ veeam_session.json.name | default(veeam_session_id) }}"
+      result: "{{ veeam_session.json.result.result | default('Unknown') }}"
+      message: "{{ veeam_session.json.result.message | default('') }}"
+      started: "{{ veeam_session.json.creationTime | default('') }}"
+      ended: "{{ veeam_session.json.endTime | default('') }}"
+
+- name: Fail if the session failed
+  ansible.builtin.fail:
+    msg: "Session ended with result {{ veeam_session.json.result.result }}."
+  when: veeam_session.json.result.result | default('') == 'Failed'

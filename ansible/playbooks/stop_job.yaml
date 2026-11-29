@@ -1,0 +1,38 @@
+---
+# Stop a running job.
+#   make stop-job JOB="My Job"
+- name: Stop a Veeam job
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  vars:
+    veeam_graceful_stop: true
+  tasks:
+    - name: Stop job
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Find job
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/find_job.yaml"
+
+        - name: Stop job
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/jobs/{{ veeam_job_id }}/stop"
+            method: POST
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            body_format: json
+            body:
+              # Field name is spelled this way in the Veeam API.
+              gracefullStop: "{{ veeam_graceful_stop | bool }}"
+            status_code: [200, 201, 202]
+
+        - name: Confirm
+          ansible.builtin.debug:
+            msg: "Stop requested for job '{{ veeam_job_name }}'."
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

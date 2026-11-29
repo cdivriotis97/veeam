@@ -1,0 +1,45 @@
+---
+# Start a backup job manually.
+#   make start-job JOB="My Job"
+#   make start-job JOB="My Job" FULL=true WAIT=false
+- name: Start a Veeam backup job
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  vars:
+    veeam_active_full: false
+  tasks:
+    - name: Run job
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Find job
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/find_job.yaml"
+
+        - name: Start job
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/jobs/{{ veeam_job_id }}/start"
+            method: POST
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            body_format: json
+            body:
+              performActiveFull: "{{ veeam_active_full | bool }}"
+            status_code: [200, 201, 202]
+          register: veeam_start
+
+        - name: Show started session
+          ansible.builtin.debug:
+            msg: "Job '{{ veeam_job_name }}' started, session {{ veeam_start.json.id }}."
+
+        - name: Wait for the job to finish
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/wait_session.yaml"
+          vars:
+            veeam_session_id: "{{ veeam_start.json.id }}"
+          when: veeam_wait_for_session | bool
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

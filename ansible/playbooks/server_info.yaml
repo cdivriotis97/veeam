@@ -1,0 +1,45 @@
+---
+# Check connectivity and credentials, show VBR version and server time.
+#   make server-info
+- name: Show Veeam server information
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  tasks:
+    - name: Server info
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Get server info
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/serverInfo"
+            method: GET
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            status_code: 200
+          register: veeam_info
+
+        - name: Get server time
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/serverTime"
+            method: GET
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            status_code: 200
+          register: veeam_time
+
+        - name: Show server
+          ansible.builtin.debug:
+            msg:
+              name: "{{ veeam_info.json.name | default('-') }}"
+              build: "{{ veeam_info.json.buildVersion | default('-') }}"
+              patches: "{{ veeam_info.json.patches | default([]) }}"
+              database: "{{ veeam_info.json.databaseVendor | default('-') }}"
+              server_time: "{{ veeam_time.json.serverTime | default('-') }}"
+              api_version: "{{ veeam_api_version }}"
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"
