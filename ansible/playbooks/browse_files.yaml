@@ -1,0 +1,52 @@
+---
+# List the content of a folder inside a backup, to check paths before a restore.
+#   make browse-files SRC=srv01 BROWSE_PATH=/etc/app
+#   make browse-files SRC=srv01 BROWSE_PATH=/etc/app BEFORE=2026-11-28T00:00:00Z
+- name: Browse files in a backup
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+    - ../vars/flr.yaml
+  vars:
+    veeam_restore_before: ""
+    veeam_browse_path: /
+  tasks:
+    - name: Browse files
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Find restore point
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/find_restore_point.yaml"
+
+        - name: Mount backup
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/flr_mount.yaml"
+
+        - name: Browse path
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/backupBrowser/flr/{{ veeam_flr_session_id }}/browse"
+            method: POST
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            body_format: json
+            body:
+              path: "{{ veeam_browse_path }}"
+            status_code: 200
+          register: veeam_browse
+
+        - name: Show items
+          ansible.builtin.debug:
+            msg: >-
+              {{ item.type }} | {{ item.name }} | {{ item.size | default('-') }}
+              | modified={{ item.modifiedDate | default('-') }}
+          loop: "{{ veeam_browse.json['items'] | default([]) }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+      always:
+        - name: Unmount backup
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/flr_unmount.yaml"
+
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

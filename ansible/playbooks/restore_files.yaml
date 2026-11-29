@@ -1,0 +1,98 @@
+---
+# Restore files or folders from the backup of one server to another server.
+#   make restore-files SRC=srv01 DST=srv02 PATHS=/etc/app/app.conf,/opt/app/data TARGET_PATH=/tmp/restore
+#   make restore-files SRC=srv01 DST=srv02 PATHS=/etc/app BEFORE=2026-11-28T00:00:00Z MODE=Overwrite
+#
+# The copy is done by Veeam (mount server -> target), never server to server.
+- name: Restore files from one server to another
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+    - ../vars/flr.yaml
+  vars:
+    veeam_restore_before: ""
+  tasks:
+    - name: Restore files
+      block:
+        - name: Check inputs
+          ansible.builtin.assert:
+            that:
+              - veeam_target_machine is defined
+              - veeam_target_machine in veeam_flr_targets
+              - veeam_source_paths is defined
+              - veeam_source_paths | length > 0
+              - veeam_target_path is defined
+              - veeam_target_path | length > 0
+              - veeam_flr_restore_type in ['Overwrite', 'Keep']
+            fail_msg: >-
+              Need veeam_target_machine (declared in vars/flr.yaml), veeam_source_paths (list),
+              veeam_target_path, and veeam_flr_restore_type Overwrite|Keep.
+            quiet: true
+
+        - name: Set target definition
+          ansible.builtin.set_fact:
+            veeam_target: "{{ veeam_flr_targets[veeam_target_machine] }}"
+
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Find target credentials
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/find_credentials.yaml"
+          vars:
+            veeam_credentials_name: "{{ veeam_target.credentials }}"
+
+        - name: Find restore point
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/find_restore_point.yaml"
+
+        - name: Mount backup
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/flr_mount.yaml"
+
+        - name: Start restore to target
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/backupBrowser/flr/{{ veeam_flr_session_id }}/restoreTo"
+            method: POST
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            body_format: json
+            body:
+              sourcePath: "{{ veeam_source_paths }}"
+              restoreType: "{{ veeam_flr_restore_type }}"
+              credentialsId: "{{ veeam_credentials_id }}"
+              targetHost: "{{ veeam_target.target_host }}"
+              targetPath: "{{ veeam_target_path }}"
+            status_code: [200, 201, 202]
+          register: veeam_restore_task
+
+        - name: Wait for restore task
+          ansible.builtin.uri:
+            url: "{{ veeam_base_url }}/api/v1/tasks/{{ veeam_restore_task.json.id }}"
+            method: GET
+            validate_certs: "{{ veeam_validate_certs }}"
+            headers: "{{ veeam_headers }}"
+            status_code: 200
+          register: veeam_task
+          until: veeam_task.json.state == 'Stopped' or veeam_task.json.result | default('None') != 'None'
+          retries: "{{ veeam_flr_wait_retries }}"
+          delay: "{{ veeam_flr_wait_delay }}"
+
+        - name: Show result
+          ansible.builtin.debug:
+            msg:
+              source: "{{ veeam_source_machine }} @ {{ veeam_restore_point_time }}"
+              target: "{{ veeam_target_machine }}:{{ veeam_target_path }}"
+              paths: "{{ veeam_source_paths }}"
+              mode: "{{ veeam_flr_restore_type }}"
+              result: "{{ veeam_task.json.result }}"
+
+        - name: Fail if the restore failed
+          ansible.builtin.fail:
+            msg: "Restore ended with result {{ veeam_task.json.result }}."
+          when: veeam_task.json.result not in ['Success', 'Warning']
+
+      always:
+        - name: Unmount backup
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/flr_unmount.yaml"
+
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

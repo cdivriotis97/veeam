@@ -1,0 +1,44 @@
+---
+# File-level restore settings.
+
+# OS type of the source backup: Linux or Windows.
+veeam_flr_os_type: Linux
+
+# Idle minutes before VBR unmounts the restore session on its own.
+veeam_flr_auto_unmount_minutes: 30
+
+# Optional VBR credentials id used to mount the backup (helper/mount server).
+veeam_flr_mount_credentials_id: ""
+
+# Overwrite: replace existing files on the target.
+# Keep: restore next to them with a _RESTORED_<date>_ prefix.
+veeam_flr_restore_type: Keep
+
+# Poll settings for the restore task.
+veeam_flr_wait_retries: 360
+veeam_flr_wait_delay: 10
+
+# Restore targets, keyed by the name passed in veeam_target_machine.
+# Each entry gives:
+#   credentials: description (or username) of the VBR credentials record
+#                used to connect to the target
+#   target_host: targetHost object sent to the restoreTo API call
+#
+# VMware VM example (structure documented by Veeam). Get the values from
+# POST /api/v1/inventory/<vcenter> (objectId, urn).
+#
+# For a Veeam Agent computer, check the targetHost schema of
+# "Restore Files and Folders to Another Location" in the swagger.json
+# shipped with VBR before filling an entry.
+veeam_flr_targets:
+  srv-example-02:
+    credentials: "svc_veeam_restore"
+    target_host:
+      type: VMware
+      vmObject:
+        type: VirtualMachine
+        hostName: vcenter01.example.local
+        name: srv-example-02
+        objectId: vm-12345
+        urn: "vc:vcenter01.example.local;...;virtualmachine:vm-12345"
+        platform: VMware

@@ -1,0 +1,45 @@
+---
+# Resolve a machine name (veeam_source_machine) to a restore point id (veeam_restore_point_id).
+# Picks the latest point, or the latest one created before veeam_restore_before (ISO 8601).
+- name: Check that a source machine is provided
+  ansible.builtin.assert:
+    that:
+      - veeam_source_machine is defined
+      - veeam_source_machine | length > 0
+    fail_msg: "Pass the source machine with -e veeam_source_machine=srv01."
+    quiet: true
+
+- name: Get restore points of the source machine
+  ansible.builtin.uri:
+    url: >-
+      {{ veeam_base_url }}/api/v1/restorePoints?limit=1000&orderColumn=CreationTime&orderAsc=false&nameFilter={{
+      veeam_source_machine | urlencode }}{{
+      '&createdBeforeFilter=' ~ (veeam_restore_before | urlencode) if veeam_restore_before | default('') | length > 0 else '' }}
+    method: GET
+    validate_certs: "{{ veeam_validate_certs }}"
+    headers: "{{ veeam_headers }}"
+    status_code: 200
+  register: veeam_rp_lookup
+
+- name: Keep points of this exact machine, newest first
+  ansible.builtin.set_fact:
+    veeam_restore_points: >-
+      {{ veeam_rp_lookup.json.data
+         | selectattr('name', 'equalto', veeam_source_machine)
+         | sort(attribute='creationTime', reverse=true) }}
+
+- name: Fail if no restore point exists
+  ansible.builtin.assert:
+    that:
+      - veeam_restore_points | length > 0
+    fail_msg: "No restore point found for '{{ veeam_source_machine }}'."
+    quiet: true
+
+- name: Set restore point
+  ansible.builtin.set_fact:
+    veeam_restore_point_id: "{{ veeam_restore_points[0].id }}"
+    veeam_restore_point_time: "{{ veeam_restore_points[0].creationTime }}"
+
+- name: Show selected restore point
+  ansible.builtin.debug:
+    msg: "Using restore point {{ veeam_restore_point_time }} ({{ veeam_restore_point_id }}) of {{ veeam_source_machine }}."

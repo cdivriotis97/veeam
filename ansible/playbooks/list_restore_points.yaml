@@ -1,0 +1,31 @@
+---
+# List the restore points available for a machine.
+#   make list-restore-points SRC=srv01
+- name: List restore points of a machine
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../vars/veeam.yaml
+  vars:
+    veeam_restore_before: ""
+  tasks:
+    - name: List restore points
+      block:
+        - name: Log in
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/login.yaml"
+
+        - name: Find restore points
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/find_restore_point.yaml"
+
+        - name: Show restore points
+          ansible.builtin.debug:
+            msg: >-
+              {{ item.creationTime }} | {{ item.type | default('-') }}
+              | malware={{ item.malwareStatus | default('-') }} | id={{ item.id }}
+          loop: "{{ veeam_restore_points }}"
+          loop_control:
+            label: "{{ item.creationTime }}"
+
+      always:
+        - name: Log out
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/logout.yaml"

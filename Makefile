@@ -8,7 +8,20 @@ FULL  ?= false
 WAIT  ?= true
 LIMIT ?= 20
 
-.PHONY: help deps server-info list-jobs start-job stop-job enable-job disable-job list-sessions list-repositories check
+# File-level restore
+SRC         ?=
+DST         ?=
+PATHS       ?=
+TARGET_PATH ?=
+BROWSE_PATH ?= /
+BEFORE      ?=
+MODE        ?= Keep
+
+comma := ,
+quote := "
+PATHS_JSON = [$(subst $(comma),$(quote)$(comma)$(quote),$(quote)$(PATHS)$(quote))]
+
+.PHONY: help deps server-info list-jobs start-job stop-job enable-job disable-job list-sessions list-repositories list-restore-points browse-files restore-files check
 
 help:
 	@echo "Targets:"
@@ -21,6 +34,9 @@ help:
 	@echo "  disable-job JOB=name"
 	@echo "  list-sessions [LIMIT=20]     Show recent sessions"
 	@echo "  list-repositories            Show repositories and free space"
+	@echo "  list-restore-points SRC=srv [BEFORE=iso-date]"
+	@echo "  browse-files SRC=srv BROWSE_PATH=/etc [BEFORE=iso-date]"
+	@echo "  restore-files SRC=srv DST=srv PATHS=/a,/b TARGET_PATH=/tmp/restore [MODE=Keep|Overwrite] [BEFORE=iso-date]"
 	@echo "  check                        Syntax-check all playbooks"
 	@echo ""
 	@echo "Credentials: export VEEAM_USERNAME and VEEAM_PASSWORD first."
@@ -52,6 +68,18 @@ list-sessions:
 
 list-repositories:
 	$(ANSIBLE) $(PLAYBOOK_DIR)/list_repositories.yaml
+
+list-restore-points:
+	$(ANSIBLE) $(PLAYBOOK_DIR)/list_restore_points.yaml \
+		-e '{"veeam_source_machine": "$(SRC)", "veeam_restore_before": "$(BEFORE)"}'
+
+browse-files:
+	$(ANSIBLE) $(PLAYBOOK_DIR)/browse_files.yaml \
+		-e '{"veeam_source_machine": "$(SRC)", "veeam_browse_path": "$(BROWSE_PATH)", "veeam_restore_before": "$(BEFORE)"}'
+
+restore-files:
+	$(ANSIBLE) $(PLAYBOOK_DIR)/restore_files.yaml \
+		-e '{"veeam_source_machine": "$(SRC)", "veeam_target_machine": "$(DST)", "veeam_source_paths": $(PATHS_JSON), "veeam_target_path": "$(TARGET_PATH)", "veeam_flr_restore_type": "$(MODE)", "veeam_restore_before": "$(BEFORE)"}'
 
 check:
 	@for p in $(PLAYBOOK_DIR)/*.yaml; do $(ANSIBLE) --syntax-check $$p || exit 1; done

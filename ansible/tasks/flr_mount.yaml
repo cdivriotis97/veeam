@@ -1,0 +1,25 @@
+---
+# Mount the file system of a restore point (veeam_restore_point_id).
+# Sets veeam_flr_session_id. Auto-unmount is kept as a safety net.
+- name: Start file restore session
+  ansible.builtin.uri:
+    url: "{{ veeam_base_url }}/api/v1/restore/flr"
+    method: POST
+    validate_certs: "{{ veeam_validate_certs }}"
+    headers: "{{ veeam_headers }}"
+    body_format: json
+    body: >-
+      {{ {
+           'restorePointId': veeam_restore_point_id,
+           'type': veeam_flr_os_type,
+           'autoUnmount': {
+             'isEnabled': true,
+             'noActivityPeriodInMinutes': veeam_flr_auto_unmount_minutes | int
+           }
+         } | combine({'credentialsId': veeam_flr_mount_credentials_id} if veeam_flr_mount_credentials_id | default('') | length > 0 else {}) }}
+    status_code: [200, 201]
+  register: veeam_flr_mount
+
+- name: Set file restore session id
+  ansible.builtin.set_fact:
+    veeam_flr_session_id: "{{ veeam_flr_mount.json.sessionId }}"
